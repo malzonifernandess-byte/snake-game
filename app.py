@@ -32,7 +32,7 @@ st.markdown(
 
 st.title("🐍 Jogo da Cobrinha")
 st.markdown(
-    '<div class="subtitle">Mova o mouse ou arraste/toque na tela para guiar a cobrinha</div>',
+    '<div class="subtitle">Use as setas do teclado, mova o mouse ou toque na tela para guiar a cobrinha</div>',
     unsafe_allow_html=True,
 )
 
@@ -64,12 +64,12 @@ GAME_HTML = """
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: linear-gradient(135deg, #fff1f2 0%, #eff6ff 50%, #f0fdf4 100%);
-    border: 2px solid #94a3b8;
+    background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 50%, #bbf7d0 100%);
+    border: 2px solid #15803d;
     border-radius: 14px;
     padding: 10px 18px;
     margin-bottom: 10px;
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+    box-shadow: 0 6px 16px rgba(20, 83, 45, 0.18);
   }
   .hud-item {
     display: flex;
@@ -79,13 +79,13 @@ GAME_HTML = """
     font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #334155;
+    color: #166534;
     font-weight: 700;
   }
   .hud-value {
     font-size: 1.35rem;
     font-weight: 800;
-    color: #0f172a;
+    color: #052e16;
   }
   .canvas-wrapper {
     position: relative;
@@ -94,9 +94,9 @@ GAME_HTML = """
     aspect-ratio: 1 / 1;
     border-radius: 18px;
     overflow: hidden;
-    border: 3px solid #38bdf8;
-    box-shadow: 0 18px 38px rgba(6, 18, 34, 0.45);
-    background: #090d24;
+    border: 3px solid #16a34a;
+    box-shadow: 0 18px 38px rgba(5, 46, 22, 0.42);
+    background: #0d331d;
     touch-action: none;
   }
   canvas {
@@ -108,7 +108,7 @@ GAME_HTML = """
   .overlay {
     position: absolute;
     inset: 0;
-    background: rgba(9, 13, 36, 0.88);
+    background: rgba(5, 28, 15, 0.88);
     backdrop-filter: blur(5px);
     display: none;
     flex-direction: column;
@@ -189,7 +189,7 @@ GAME_HTML = """
 
     <div class="overlay" id="gameOverOverlay">
       <div class="game-over-title">FIM DE JOGO</div>
-      <div style="color: #cbd5e1; font-size: 0.95rem;">A cobrinha colidiu com o próprio corpo.</div>
+      <div id="deathReason" style="color: #cbd5e1; font-size: 0.95rem;">A cobrinha colidiu com o próprio corpo.</div>
       <div class="final-score-box">
         <div class="final-score-label">Placar Final</div>
         <div class="final-score-value" id="finalScoreDisplay">0</div>
@@ -207,17 +207,18 @@ GAME_HTML = """
   const fruitNameDisplay = document.getElementById("fruitNameDisplay");
   const speedDisplay = document.getElementById("speedDisplay");
   const overlay = document.getElementById("gameOverOverlay");
+  const deathReason = document.getElementById("deathReason");
   const finalScoreDisplay = document.getElementById("finalScoreDisplay");
   const restartBtn = document.getElementById("restartBtn");
 
-  // Grade aberta, sem obstáculos
+  // Arena aberta, sem obstáculos internos
   const GRID_SIZE = 27;
   const CELL_SIZE = canvas.width / GRID_SIZE;
 
-  // Velocidade inicial pequena e aceleração progressiva
+  // Velocidade inicial baixa e aceleração progressiva ao comer frutas
   const INITIAL_STEP_MS = 195;
-  const MIN_STEP_MS = 52;
-  const SPEED_STEP_REDUCTION = 7;
+  const MIN_STEP_MS = 50;
+  const SPEED_STEP_REDUCTION = 7.5;
 
   // Catálogo de frutas para troca a cada ponto
   const FRUITS = [
@@ -226,13 +227,14 @@ GAME_HTML = """
     { name: "Morango", emoji: "🍓", glow: "rgba(251, 113, 133, 0.48)" },
     { name: "Uva", emoji: "🍇", glow: "rgba(192, 132, 252, 0.48)" },
     { name: "Laranja", emoji: "🍊", glow: "rgba(251, 146, 60, 0.48)" },
-    { name: "Melancia", emoji: "🍉", glow: "rgba(74, 222, 128, 0.48)" },
+    { name: "Melancia", emoji: "🍉", glow: "rgba(134, 239, 172, 0.48)" },
     { name: "Abacaxi", emoji: "🍍", glow: "rgba(250, 204, 21, 0.48)" }
   ];
 
   let snake = [];
   let prevSnake = [];
   let dir = { x: 1, y: 0 };
+  let queuedDir = null;
   let pointerTarget = null;
   let fruit = { x: 18, y: 13, index: 0 };
   let score = 0;
@@ -283,6 +285,13 @@ GAME_HTML = """
     speedDisplay.textContent = `${multiplier}x`;
   }
 
+  function triggerGameOver(reasonText) {
+    gameOver = true;
+    deathReason.textContent = reasonText;
+    finalScoreDisplay.textContent = String(score);
+    overlay.classList.add("visible");
+  }
+
   function resetGame() {
     const mid = Math.floor(GRID_SIZE / 2);
     snake = [
@@ -292,6 +301,7 @@ GAME_HTML = """
     ];
     prevSnake = cloneSnake(snake);
     dir = { x: 1, y: 0 };
+    queuedDir = null;
     pointerTarget = null;
     score = 0;
     stepMs = INITIAL_STEP_MS;
@@ -311,6 +321,7 @@ GAME_HTML = """
       x: normX / CELL_SIZE,
       y: normY / CELL_SIZE
     };
+    queuedDir = null;
   }
 
   canvas.addEventListener("mousemove", (e) => {
@@ -335,11 +346,46 @@ GAME_HTML = """
     }
   }, { passive: false });
 
+  // Controle pelas setas do teclado (no documento pai e no iframe)
+  function handleArrowKey(e) {
+    let nextCandidate = null;
+    if (e.key === "ArrowUp") nextCandidate = { x: 0, y: -1 };
+    else if (e.key === "ArrowDown") nextCandidate = { x: 0, y: 1 };
+    else if (e.key === "ArrowLeft") nextCandidate = { x: -1, y: 0 };
+    else if (e.key === "ArrowRight") nextCandidate = { x: 1, y: 0 };
+    else return;
+
+    e.preventDefault();
+    pointerTarget = null;
+
+    const refDir = queuedDir || dir;
+    const isOpposite = (nextCandidate.x === -refDir.x && nextCandidate.y === -refDir.y);
+    if (!isOpposite) {
+      queuedDir = nextCandidate;
+    }
+  }
+
+  window.addEventListener("keydown", handleArrowKey, { passive: false });
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.addEventListener("keydown", handleArrowKey, { passive: false });
+    }
+  } catch (_) {}
+
   restartBtn.addEventListener("click", () => {
     resetGame();
   });
 
-  function chooseDirectionFromPointer() {
+  function chooseDirection() {
+    if (queuedDir) {
+      const isOpposite = (queuedDir.x === -dir.x && queuedDir.y === -dir.y);
+      if (!isOpposite) {
+        dir = queuedDir;
+      }
+      queuedDir = null;
+      return;
+    }
+
     if (!pointerTarget || snake.length === 0) return;
     const head = snake[0];
     const dx = pointerTarget.x - (head.x + 0.5);
@@ -369,21 +415,25 @@ GAME_HTML = """
     if (gameOver) return;
 
     prevSnake = cloneSnake(snake);
-    chooseDirectionFromPointer();
+    chooseDirection();
 
     const head = snake[0];
-    const nextX = (head.x + dir.x + GRID_SIZE) % GRID_SIZE;
-    const nextY = (head.y + dir.y + GRID_SIZE) % GRID_SIZE;
-    const nextHead = { x: nextX, y: nextY };
+    const nextX = head.x + dir.x;
+    const nextY = head.y + dir.y;
 
+    // Colisão com as bordas encerra o jogo
+    if (nextX < 0 || nextX >= GRID_SIZE || nextY < 0 || nextY >= GRID_SIZE) {
+      triggerGameOver("A cobrinha bateu na borda da arena.");
+      return;
+    }
+
+    const nextHead = { x: nextX, y: nextY };
     const willEat = (nextX === fruit.x && nextY === fruit.y);
     const bodyToCheck = willEat ? snake : snake.slice(0, snake.length - 1);
     const hitSelf = bodyToCheck.some(seg => seg.x === nextHead.x && seg.y === nextHead.y);
 
     if (hitSelf) {
-      gameOver = true;
-      finalScoreDisplay.textContent = String(score);
-      overlay.classList.add("visible");
+      triggerGameOver("A cobrinha colidiu com o próprio corpo.");
       return;
     }
 
@@ -400,83 +450,64 @@ GAME_HTML = """
   }
 
   function drawBackground(now) {
-    // Fundo colorido estilo arena de jogo
-    const bgGrad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-    bgGrad.addColorStop(0, "#1e1b4b");
-    bgGrad.addColorStop(0.5, "#0f294a");
-    bgGrad.addColorStop(1, "#0b332c");
+    // Fundo verde temático de jogo (gramado/arena de jogo)
+    const bgGrad = ctx.createRadialGradient(
+      canvas.width * 0.5,
+      canvas.height * 0.45,
+      canvas.width * 0.04,
+      canvas.width * 0.5,
+      canvas.height * 0.5,
+      canvas.width * 0.75
+    );
+    bgGrad.addColorStop(0, "#1f6f3b");
+    bgGrad.addColorStop(0.55, "#144d28");
+    bgGrad.addColorStop(1, "#0a2b16");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Piso quadriculado alternado suave
-    const tile = CELL_SIZE * 3;
+    // Faixas de gramado alternadas estilo campo/arena de jogo
+    const stripeSize = CELL_SIZE * 3;
     for (let gx = 0; gx < GRID_SIZE / 3; gx++) {
       for (let gy = 0; gy < GRID_SIZE / 3; gy++) {
         if ((gx + gy) % 2 === 0) {
-          ctx.fillStyle = "rgba(255, 255, 255, 0.03)";
-          ctx.fillRect(gx * tile, gy * tile, tile, tile);
+          ctx.fillStyle = "rgba(134, 239, 172, 0.055)";
+          ctx.fillRect(gx * stripeSize, gy * stripeSize, stripeSize, stripeSize);
         }
       }
     }
 
-    // Halos coloridos de energia na arena
-    const lights = [
-      {
-        x: canvas.width * (0.25 + Math.cos(now * 0.0004) * 0.14),
-        y: canvas.height * (0.28 + Math.sin(now * 0.00035) * 0.12),
-        r: canvas.width * 0.44,
-        color: "rgba(236, 72, 153, 0.20)"
-      },
-      {
-        x: canvas.width * (0.78 + Math.sin(now * 0.00032) * 0.14),
-        y: canvas.height * (0.3 + Math.cos(now * 0.00038) * 0.12),
-        r: canvas.width * 0.42,
-        color: "rgba(56, 189, 248, 0.22)"
-      },
-      {
-        x: canvas.width * (0.5 + Math.cos(now * 0.0003) * 0.15),
-        y: canvas.height * (0.78 + Math.sin(now * 0.00034) * 0.12),
-        r: canvas.width * 0.45,
-        color: "rgba(250, 204, 21, 0.16)"
-      },
-      {
-        x: canvas.width * (0.74 + Math.cos(now * 0.00032) * 0.1),
-        y: canvas.height * (0.72 + Math.sin(now * 0.00032) * 0.1),
-        r: canvas.width * 0.38,
-        color: "rgba(52, 211, 153, 0.18)"
-      }
-    ];
+    // Luzes verdes e douradas suaves no campo
+    const glow1X = canvas.width * (0.3 + Math.cos(now * 0.0004) * 0.14);
+    const glow1Y = canvas.height * (0.3 + Math.sin(now * 0.00035) * 0.12);
+    const g1 = ctx.createRadialGradient(glow1X, glow1Y, 10, glow1X, glow1Y, canvas.width * 0.45);
+    g1.addColorStop(0, "rgba(110, 231, 183, 0.14)");
+    g1.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = g1;
+    ctx.beginPath();
+    ctx.arc(glow1X, glow1Y, canvas.width * 0.45, 0, Math.PI * 2);
+    ctx.fill();
 
-    for (const l of lights) {
-      const g = ctx.createRadialGradient(l.x, l.y, 10, l.x, l.y, l.r);
-      g.addColorStop(0, l.color);
-      g.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Marcações de arena ao centro e borda interna
+    // Marcações de arena ao centro e borda perigosa
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
     ctx.save();
-    ctx.strokeStyle = "rgba(125, 211, 252, 0.16)";
+    ctx.strokeStyle = "rgba(187, 247, 208, 0.18)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(cx, cy, canvas.width * 0.24, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(244, 114, 182, 0.13)";
+    ctx.strokeStyle = "rgba(187, 247, 208, 0.12)";
     ctx.setLineDash([7, 7]);
     ctx.beginPath();
     ctx.arc(cx, cy, canvas.width * 0.38, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+    // Borda de perigo (bater nela encerra o jogo)
+    ctx.strokeStyle = "rgba(248, 113, 113, 0.45)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
     ctx.restore();
   }
 
@@ -506,22 +537,12 @@ GAME_HTML = """
     ctx.restore();
   }
 
-  // Interpolação suave pura para deslizar sem trepidação
-  function smoothStep(t) {
-    return t * t * (3 - 2 * t);
-  }
-
-  function getSmoothPositions(interpT) {
-    const eased = smoothStep(interpT);
-
+  // Movimento livre e contínuo entre os passos
+  function getFreeSmoothPositions(interpT) {
     return snake.map((seg, i) => {
       const prev = prevSnake[Math.min(i, prevSnake.length - 1)] || seg;
-      const dx = seg.x - prev.x;
-      const dy = seg.y - prev.y;
-
-      const wrapped = Math.abs(dx) > 1 || Math.abs(dy) > 1;
-      const ix = wrapped ? seg.x : prev.x + dx * eased;
-      const iy = wrapped ? seg.y : prev.y + dy * eased;
+      const ix = prev.x + (seg.x - prev.x) * interpT;
+      const iy = prev.y + (seg.y - prev.y) * interpT;
 
       return {
         x: ix * CELL_SIZE + CELL_SIZE / 2,
@@ -530,83 +551,82 @@ GAME_HTML = """
     });
   }
 
-  function realisticRadius(index, total) {
-    if (index === 0) return CELL_SIZE * 0.52;
+  // Cobrinha engorda conforme come frutas (score aumenta o diâmetro)
+  function getFatnessMultiplier() {
+    return 1 + Math.min(0.85, score * 0.045);
+  }
+
+  function segmentRadius(index, total) {
+    const fat = getFatnessMultiplier();
+    if (index === 0) return CELL_SIZE * 0.52 * fat;
     const t = index / Math.max(1, total - 1);
-    const neckFactor = index === 1 ? 0.88 : 1.0;
-    const taper = Math.pow(1 - t * 0.74, 0.85);
-    return CELL_SIZE * 0.45 * neckFactor * taper;
+    const neckFactor = index === 1 ? 0.9 : 1.0;
+    const taper = Math.pow(1 - t * 0.72, 0.85);
+    return CELL_SIZE * 0.45 * neckFactor * taper * fat;
   }
 
   function drawSnake(interpT, now) {
     if (snake.length === 0) return;
 
-    const centers = getSmoothPositions(interpT);
+    const centers = getFreeSmoothPositions(interpT);
     const total = centers.length;
 
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Sombra projetada no piso da arena
+    // Sombra projetada no gramado
     ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
     ctx.shadowBlur = 12;
     ctx.shadowOffsetX = 3;
     ctx.shadowOffsetY = 6;
     for (let i = total - 1; i > 0; i--) {
       const a = centers[i];
       const b = centers[i - 1];
-      if (Math.hypot(b.x - a.x, b.y - a.y) < CELL_SIZE * 1.8) {
-        const r = Math.max(realisticRadius(i, total), realisticRadius(i - 1, total));
-        ctx.strokeStyle = "rgba(2, 6, 12, 0.65)";
-        ctx.lineWidth = r * 2;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
+      const r = Math.max(segmentRadius(i, total), segmentRadius(i - 1, total));
+      ctx.strokeStyle = "rgba(4, 20, 10, 0.65)";
+      ctx.lineWidth = r * 2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
     }
     ctx.restore();
 
-    // Contorno escuro externo do corpo
+    // Contorno escuro externo
     for (let i = total - 1; i > 0; i--) {
       const a = centers[i];
       const b = centers[i - 1];
-      if (Math.hypot(b.x - a.x, b.y - a.y) < CELL_SIZE * 1.8) {
-        const r = Math.max(realisticRadius(i, total), realisticRadius(i - 1, total));
-        ctx.strokeStyle = "#052e16";
-        ctx.lineWidth = r * 2 + 3.2;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
+      const r = Math.max(segmentRadius(i, total), segmentRadius(i - 1, total));
+      ctx.strokeStyle = "#052e16";
+      ctx.lineWidth = r * 2 + 3.2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
     }
 
-    // Corpo com tons naturais de réptil
+    // Corpo com tons naturais e escamas
     for (let i = total - 1; i > 0; i--) {
       const a = centers[i];
       const b = centers[i - 1];
-      if (Math.hypot(b.x - a.x, b.y - a.y) < CELL_SIZE * 1.8) {
-        const r = Math.max(realisticRadius(i, total), realisticRadius(i - 1, total));
-        ctx.strokeStyle = i % 2 === 0 ? "#15803d" : "#166534";
-        ctx.lineWidth = r * 2;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
+      const r = Math.max(segmentRadius(i, total), segmentRadius(i - 1, total));
+      ctx.strokeStyle = i % 2 === 0 ? "#22c55e" : "#15803d";
+      ctx.lineWidth = r * 2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
     }
 
-    // Escamas dorsais ao longo do corpo
     for (let i = total - 1; i >= 1; i--) {
       const c = centers[i];
-      const r = realisticRadius(i, total);
+      const r = segmentRadius(i, total);
       const prevC = centers[i - 1];
       const angle = Math.atan2(prevC.y - c.y, prevC.x - c.x);
 
-      ctx.fillStyle = i % 2 === 0 ? "#16a34a" : "#15803d";
+      ctx.fillStyle = i % 2 === 0 ? "#22c55e" : "#15803d";
       ctx.beginPath();
       ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
       ctx.fill();
@@ -615,7 +635,7 @@ GAME_HTML = """
         ctx.save();
         ctx.translate(c.x, c.y);
         ctx.rotate(angle);
-        ctx.fillStyle = i % 2 === 0 ? "rgba(187, 247, 208, 0.28)" : "rgba(134, 239, 172, 0.20)";
+        ctx.fillStyle = i % 2 === 0 ? "rgba(187, 247, 208, 0.30)" : "rgba(134, 239, 172, 0.22)";
         ctx.beginPath();
         ctx.ellipse(0, 0, r * 0.55, r * 0.34, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -625,7 +645,7 @@ GAME_HTML = """
 
     // Língua bifurcada animada
     const head = centers[0];
-    const headR = realisticRadius(0, total);
+    const headR = segmentRadius(0, total);
     const tongueCycle = Math.sin(now * 0.013);
     if (!gameOver && tongueCycle > -0.1) {
       const ext = headR * (0.45 + Math.max(0, tongueCycle) * 0.45);
@@ -649,7 +669,7 @@ GAME_HTML = """
       ctx.stroke();
     }
 
-    // Cabeça realista levemente alongada no sentido do movimento
+    // Cabeça realista
     const headAngle = Math.atan2(dir.y, dir.x);
     ctx.save();
     ctx.translate(head.x, head.y);
