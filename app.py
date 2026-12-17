@@ -96,7 +96,7 @@ GAME_HTML = """
     overflow: hidden;
     border: 2px solid #1e293b;
     box-shadow: 0 16px 34px rgba(15, 23, 42, 0.28);
-    background: #050d18;
+    background: #040c16;
     touch-action: none;
   }
   canvas {
@@ -108,7 +108,7 @@ GAME_HTML = """
   .overlay {
     position: absolute;
     inset: 0;
-    background: rgba(5, 13, 24, 0.86);
+    background: rgba(4, 12, 22, 0.86);
     backdrop-filter: blur(5px);
     display: none;
     flex-direction: column;
@@ -221,13 +221,13 @@ GAME_HTML = """
 
   // Catálogo de frutas para troca a cada ponto
   const FRUITS = [
-    { name: "Maçã", emoji: "🍎", glow: "rgba(248, 113, 113, 0.42)" },
-    { name: "Banana", emoji: "🍌", glow: "rgba(250, 204, 21, 0.42)" },
-    { name: "Morango", emoji: "🍓", glow: "rgba(251, 113, 133, 0.42)" },
-    { name: "Uva", emoji: "🍇", glow: "rgba(192, 132, 252, 0.42)" },
-    { name: "Laranja", emoji: "🍊", glow: "rgba(251, 146, 60, 0.42)" },
-    { name: "Melancia", emoji: "🍉", glow: "rgba(74, 222, 128, 0.42)" },
-    { name: "Abacaxi", emoji: "🍍", glow: "rgba(250, 204, 21, 0.42)" }
+    { name: "Maçã", emoji: "🍎", glow: "rgba(248, 113, 113, 0.44)" },
+    { name: "Banana", emoji: "🍌", glow: "rgba(250, 204, 21, 0.44)" },
+    { name: "Morango", emoji: "🍓", glow: "rgba(251, 113, 133, 0.44)" },
+    { name: "Uva", emoji: "🍇", glow: "rgba(192, 132, 252, 0.44)" },
+    { name: "Laranja", emoji: "🍊", glow: "rgba(251, 146, 60, 0.44)" },
+    { name: "Melancia", emoji: "🍉", glow: "rgba(74, 222, 128, 0.44)" },
+    { name: "Abacaxi", emoji: "🍍", glow: "rgba(250, 204, 21, 0.44)" }
   ];
 
   let snake = [];
@@ -256,23 +256,4 @@ GAME_HTML = """
   }
 
   function spawnFruit() {
-    const occupied = new Set(snake.map(seg => `${seg.x},${seg.y}`));
-    const freeCells = [];
-    for (let x = 0; x < GRID_SIZE; x++) {
-      for (let y = 0; y < GRID_SIZE; y++) {
-        const key = `${x},${y}`;
-        if (!occupied.has(key)) {
-          freeCells.push({ x, y });
-        }
-      }
-    }
-    if (freeCells.length === 0) return;
-    const spot = freeCells[Math.floor(Math.random() * freeCells.length)];
-    fruit = {
-      x: spot.x,
-      y: spot.y,
-      index: pickNextFruitIndex()
-    };
-  }
-
-  function updateHud
+    const occupied = new Set(snake.map(seg => `${seg.x},${seg.y
