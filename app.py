@@ -21,7 +21,7 @@ st.markdown(
         }
         .subtitle {
             text-align: center;
-            color: #64748b;
+            color: #4b5563;
             font-size: 0.95rem;
             margin-bottom: 1rem;
         }
@@ -61,31 +61,49 @@ GAME_HTML = """
   .hud {
     width: 100%;
     max-width: 540px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 50%, #bbf7d0 100%);
-    border: 2px solid #15803d;
-    border-radius: 14px;
-    padding: 10px 18px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 50%, #dcfce7 100%);
+    border: 2px solid #86efac;
+    border-radius: 16px;
+    padding: 10px 12px;
     margin-bottom: 10px;
-    box-shadow: 0 6px 16px rgba(20, 83, 45, 0.18);
+    box-shadow: 0 8px 20px rgba(22, 101, 52, 0.14);
   }
-  .hud-item {
+  .hud-card {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #bbf7d0;
+    border-radius: 12px;
+    padding: 7px 12px;
     display: flex;
     flex-direction: column;
+    box-shadow: 0 2px 6px rgba(21, 128, 61, 0.06);
+  }
+  .hud-card.center {
+    align-items: center;
+    text-align: center;
+  }
+  .hud-card.right {
+    align-items: flex-end;
+    text-align: right;
   }
   .hud-label {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #166534;
-    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #15803d;
+    font-weight: 800;
   }
   .hud-value {
-    font-size: 1.35rem;
-    font-weight: 800;
+    font-size: 1.38rem;
+    font-weight: 900;
     color: #052e16;
+    line-height: 1.15;
+    margin-top: 2px;
+  }
+  .hud-value.score-highlight {
+    color: #16a34a;
   }
   .canvas-wrapper {
     position: relative;
@@ -94,9 +112,9 @@ GAME_HTML = """
     aspect-ratio: 1 / 1;
     border-radius: 18px;
     overflow: hidden;
-    border: 3px solid #16a34a;
-    box-shadow: 0 18px 38px rgba(5, 46, 22, 0.42);
-    background: #0d331d;
+    border: 3px solid #4ade80;
+    box-shadow: 0 16px 34px rgba(20, 83, 45, 0.24);
+    background: #86efac;
     touch-action: none;
   }
   canvas {
@@ -108,7 +126,7 @@ GAME_HTML = """
   .overlay {
     position: absolute;
     inset: 0;
-    background: rgba(5, 28, 15, 0.88);
+    background: rgba(5, 46, 22, 0.86);
     backdrop-filter: blur(5px);
     display: none;
     flex-direction: column;
@@ -124,14 +142,14 @@ GAME_HTML = """
   .game-over-title {
     font-size: 2rem;
     font-weight: 900;
-    color: #f87171;
+    color: #fca5a5;
     margin: 0 0 8px 0;
     letter-spacing: 0.02em;
   }
   .final-score-box {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 14px;
     padding: 14px 28px;
     margin: 12px 0 20px 0;
   }
@@ -139,12 +157,12 @@ GAME_HTML = """
     font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #cbd5e1;
+    color: #dcfce7;
   }
   .final-score-value {
     font-size: 2.4rem;
     font-weight: 900;
-    color: #4ade80;
+    color: #86efac;
     line-height: 1.1;
   }
   .restart-btn {
@@ -170,16 +188,16 @@ GAME_HTML = """
 </head>
 <body>
   <div class="hud">
-    <div class="hud-item">
-      <span class="hud-label">Placar</span>
-      <span class="hud-value" id="scoreDisplay">0</span>
+    <div class="hud-card">
+      <span class="hud-label">🏆 Placar</span>
+      <span class="hud-value score-highlight" id="scoreDisplay">0</span>
     </div>
-    <div class="hud-item" style="text-align: center;">
-      <span class="hud-label">Fruta Atual</span>
+    <div class="hud-card center">
+      <span class="hud-label">🍓 Fruta</span>
       <span class="hud-value" id="fruitNameDisplay">🍎</span>
     </div>
-    <div class="hud-item" style="text-align: right;">
-      <span class="hud-label">Velocidade</span>
+    <div class="hud-card right">
+      <span class="hud-label">⚡ Velocidade</span>
       <span class="hud-value" id="speedDisplay">1.0x</span>
     </div>
   </div>
@@ -189,7 +207,7 @@ GAME_HTML = """
 
     <div class="overlay" id="gameOverOverlay">
       <div class="game-over-title">FIM DE JOGO</div>
-      <div id="deathReason" style="color: #cbd5e1; font-size: 0.95rem;">A cobrinha colidiu com o próprio corpo.</div>
+      <div id="deathReason" style="color: #e2e8f0; font-size: 0.95rem;">A cobrinha colidiu com o próprio corpo.</div>
       <div class="final-score-box">
         <div class="final-score-label">Placar Final</div>
         <div class="final-score-value" id="finalScoreDisplay">0</div>
@@ -222,13 +240,13 @@ GAME_HTML = """
 
   // Catálogo de frutas para troca a cada ponto
   const FRUITS = [
-    { name: "Maçã", emoji: "🍎", glow: "rgba(248, 113, 113, 0.48)" },
-    { name: "Banana", emoji: "🍌", glow: "rgba(250, 204, 21, 0.48)" },
-    { name: "Morango", emoji: "🍓", glow: "rgba(251, 113, 133, 0.48)" },
-    { name: "Uva", emoji: "🍇", glow: "rgba(192, 132, 252, 0.48)" },
-    { name: "Laranja", emoji: "🍊", glow: "rgba(251, 146, 60, 0.48)" },
-    { name: "Melancia", emoji: "🍉", glow: "rgba(134, 239, 172, 0.48)" },
-    { name: "Abacaxi", emoji: "🍍", glow: "rgba(250, 204, 21, 0.48)" }
+    { name: "Maçã", emoji: "🍎", glow: "rgba(239, 68, 68, 0.36)" },
+    { name: "Banana", emoji: "🍌", glow: "rgba(234, 179, 8, 0.36)" },
+    { name: "Morango", emoji: "🍓", glow: "rgba(244, 63, 94, 0.36)" },
+    { name: "Uva", emoji: "🍇", glow: "rgba(168, 85, 247, 0.36)" },
+    { name: "Laranja", emoji: "🍊", glow: "rgba(249, 115, 22, 0.36)" },
+    { name: "Melancia", emoji: "🍉", glow: "rgba(22, 163, 74, 0.36)" },
+    { name: "Abacaxi", emoji: "🍍", glow: "rgba(234, 179, 8, 0.36)" }
   ];
 
   let snake = [];
@@ -346,7 +364,6 @@ GAME_HTML = """
     }
   }, { passive: false });
 
-  // Controle pelas setas do teclado (no documento pai e no iframe)
   function handleArrowKey(e) {
     let nextCandidate = null;
     if (e.key === "ArrowUp") nextCandidate = { x: 0, y: -1 };
@@ -421,7 +438,6 @@ GAME_HTML = """
     const nextX = head.x + dir.x;
     const nextY = head.y + dir.y;
 
-    // Colisão com as bordas encerra o jogo
     if (nextX < 0 || nextX >= GRID_SIZE || nextY < 0 || nextY >= GRID_SIZE) {
       triggerGameOver("A cobrinha bateu na borda da arena.");
       return;
@@ -449,63 +465,29 @@ GAME_HTML = """
     }
   }
 
-  function drawBackground(now) {
-    // Fundo verde temático de jogo (gramado/arena de jogo)
-    const bgGrad = ctx.createRadialGradient(
-      canvas.width * 0.5,
-      canvas.height * 0.45,
-      canvas.width * 0.04,
-      canvas.width * 0.5,
-      canvas.height * 0.5,
-      canvas.width * 0.75
-    );
-    bgGrad.addColorStop(0, "#1f6f3b");
-    bgGrad.addColorStop(0.55, "#144d28");
-    bgGrad.addColorStop(1, "#0a2b16");
+  function drawBackground() {
+    // Fundo verde claro limpo, sem círculos decorativos
+    const bgGrad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    bgGrad.addColorStop(0, "#bbf7d0");
+    bgGrad.addColorStop(0.5, "#86efac");
+    bgGrad.addColorStop(1, "#6ee7b7");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Faixas de gramado alternadas estilo campo/arena de jogo
+    // Faixas suaves alternadas em verde claro
     const stripeSize = CELL_SIZE * 3;
     for (let gx = 0; gx < GRID_SIZE / 3; gx++) {
       for (let gy = 0; gy < GRID_SIZE / 3; gy++) {
         if ((gx + gy) % 2 === 0) {
-          ctx.fillStyle = "rgba(134, 239, 172, 0.055)";
+          ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
           ctx.fillRect(gx * stripeSize, gy * stripeSize, stripeSize, stripeSize);
         }
       }
     }
 
-    // Luzes verdes e douradas suaves no campo
-    const glow1X = canvas.width * (0.3 + Math.cos(now * 0.0004) * 0.14);
-    const glow1Y = canvas.height * (0.3 + Math.sin(now * 0.00035) * 0.12);
-    const g1 = ctx.createRadialGradient(glow1X, glow1Y, 10, glow1X, glow1Y, canvas.width * 0.45);
-    g1.addColorStop(0, "rgba(110, 231, 183, 0.14)");
-    g1.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = g1;
-    ctx.beginPath();
-    ctx.arc(glow1X, glow1Y, canvas.width * 0.45, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Marcações de arena ao centro e borda perigosa
-    const cx = canvas.width / 2;
-    const cy = canvas.height / 2;
+    // Borda de limite clara
     ctx.save();
-    ctx.strokeStyle = "rgba(187, 247, 208, 0.18)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, canvas.width * 0.24, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(187, 247, 208, 0.12)";
-    ctx.setLineDash([7, 7]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, canvas.width * 0.38, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Borda de perigo (bater nela encerra o jogo)
-    ctx.strokeStyle = "rgba(248, 113, 113, 0.45)";
+    ctx.strokeStyle = "rgba(220, 38, 38, 0.45)";
     ctx.lineWidth = 4;
     ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
     ctx.restore();
@@ -520,7 +502,7 @@ GAME_HTML = """
     ctx.save();
     const glowGrad = ctx.createRadialGradient(fx, fy, CELL_SIZE * 0.15, fx, fy, CELL_SIZE * 1.48 * pulse);
     glowGrad.addColorStop(0, currentFruit.glow);
-    glowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    glowGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
     ctx.fillStyle = glowGrad;
     ctx.beginPath();
     ctx.arc(fx, fy, CELL_SIZE * 1.48 * pulse, 0, Math.PI * 2);
@@ -530,8 +512,8 @@ GAME_HTML = """
     ctx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-    ctx.shadowBlur = 10;
+    ctx.shadowColor = "rgba(5, 46, 22, 0.28)";
+    ctx.shadowBlur = 8;
     ctx.shadowOffsetY = 3;
     ctx.fillText(currentFruit.emoji, fx, fy + 1);
     ctx.restore();
@@ -551,7 +533,6 @@ GAME_HTML = """
     });
   }
 
-  // Cobrinha engorda conforme come frutas (score aumenta o diâmetro)
   function getFatnessMultiplier() {
     return 1 + Math.min(0.85, score * 0.045);
   }
@@ -575,17 +556,17 @@ GAME_HTML = """
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Sombra projetada no gramado
+    // Sombra suave no piso verde claro
     ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetX = 3;
-    ctx.shadowOffsetY = 6;
+    ctx.shadowColor = "rgba(5, 46, 22, 0.28)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetX = 2;
+    ctx.shadowOffsetY = 5;
     for (let i = total - 1; i > 0; i--) {
       const a = centers[i];
       const b = centers[i - 1];
       const r = Math.max(segmentRadius(i, total), segmentRadius(i - 1, total));
-      ctx.strokeStyle = "rgba(4, 20, 10, 0.65)";
+      ctx.strokeStyle = "rgba(5, 46, 22, 0.35)";
       ctx.lineWidth = r * 2;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
@@ -728,7 +709,7 @@ GAME_HTML = """
     const tx = pointerTarget.x * CELL_SIZE;
     const ty = pointerTarget.y * CELL_SIZE;
     ctx.save();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.strokeStyle = "rgba(5, 46, 22, 0.35)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(tx, ty, CELL_SIZE * 0.48, 0, Math.PI * 2);
@@ -737,7 +718,7 @@ GAME_HTML = """
   }
 
   function draw(now, interpT) {
-    drawBackground(now);
+    drawBackground();
     drawPointerGuide();
     drawFruit(now);
     drawSnake(interpT, now);
