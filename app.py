@@ -64,12 +64,12 @@ GAME_HTML = """
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
     padding: 10px 18px;
     margin-bottom: 10px;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
   }
   .hud-item {
     display: flex;
@@ -79,7 +79,7 @@ GAME_HTML = """
     font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #64748b;
+    color: #475569;
     font-weight: 700;
   }
   .hud-value {
@@ -92,11 +92,11 @@ GAME_HTML = """
     width: 100%;
     max-width: 540px;
     aspect-ratio: 1 / 1;
-    border-radius: 14px;
+    border-radius: 16px;
     overflow: hidden;
     border: 2px solid #1e293b;
-    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
-    background: #0b1320;
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.22);
+    background: #07131f;
     touch-action: none;
   }
   canvas {
@@ -108,8 +108,8 @@ GAME_HTML = """
   .overlay {
     position: absolute;
     inset: 0;
-    background: rgba(11, 19, 32, 0.86);
-    backdrop-filter: blur(4px);
+    background: rgba(7, 19, 31, 0.86);
+    backdrop-filter: blur(5px);
     display: none;
     flex-direction: column;
     justify-content: center;
@@ -221,13 +221,13 @@ GAME_HTML = """
 
   // Catálogo de frutas para troca a cada ponto
   const FRUITS = [
-    { name: "Maçã", emoji: "🍎", color: "#ef4444" },
-    { name: "Banana", emoji: "🍌", color: "#facc15" },
-    { name: "Morango", emoji: "🍓", color: "#fb7185" },
-    { name: "Uva", emoji: "🍇", color: "#a855f7" },
-    { name: "Laranja", emoji: "🍊", color: "#f97316" },
-    { name: "Melancia", emoji: "🍉", color: "#22c55e" },
-    { name: "Abacaxi", emoji: "🍍", color: "#eab308" }
+    { name: "Maçã", emoji: "🍎", glow: "rgba(239, 68, 68, 0.35)" },
+    { name: "Banana", emoji: "🍌", glow: "rgba(250, 204, 21, 0.35)" },
+    { name: "Morango", emoji: "🍓", glow: "rgba(251, 113, 133, 0.35)" },
+    { name: "Uva", emoji: "🍇", glow: "rgba(168, 85, 247, 0.35)" },
+    { name: "Laranja", emoji: "🍊", glow: "rgba(249, 115, 22, 0.35)" },
+    { name: "Melancia", emoji: "🍉", glow: "rgba(34, 197, 94, 0.35)" },
+    { name: "Abacaxi", emoji: "🍍", glow: "rgba(234, 179, 8, 0.35)" }
   ];
 
   let snake = [];
@@ -339,7 +339,6 @@ GAME_HTML = """
     const dx = pointerTarget.x - (head.x + 0.5);
     const dy = pointerTarget.y - (head.y + 0.5);
 
-    // Ignora flutuações minúsculas quando o ponteiro está exatamente sobre a cabeça
     if (Math.hypot(dx, dy) < 0.35) return;
 
     const candidates = [];
@@ -351,7 +350,6 @@ GAME_HTML = """
       candidates.push({ x: dx > 0 ? 1 : -1, y: 0 });
     }
 
-    // Evita reversão direta de 180° que causaria auto-colisão instantânea
     for (const cand of candidates) {
       const isOpposite = (cand.x === -dir.x && cand.y === -dir.y);
       if (!isOpposite) {
@@ -367,14 +365,11 @@ GAME_HTML = """
     chooseDirectionFromPointer();
 
     const head = snake[0];
-    // Arena aberta: atravessa bordas de forma contínua (wrap-around), sem obstáculos
     const nextX = (head.x + dir.x + GRID_SIZE) % GRID_SIZE;
     const nextY = (head.y + dir.y + GRID_SIZE) % GRID_SIZE;
     const nextHead = { x: nextX, y: nextY };
 
     const willEat = (nextX === fruit.x && nextY === fruit.y);
-
-    // Se não for comer, a cauda avança e libera a última célula
     const bodyToCheck = willEat ? snake : snake.slice(0, snake.length - 1);
     const hitSelf = bodyToCheck.some(seg => seg.x === nextHead.x && seg.y === nextHead.y);
 
@@ -397,81 +392,161 @@ GAME_HTML = """
     }
   }
 
-  function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  function drawBackground() {
+    // Gradiente radial profundo tipo lago/arena noturna
+    const bgGrad = ctx.createRadialGradient(
+      canvas.width * 0.5,
+      canvas.height * 0.45,
+      canvas.width * 0.05,
+      canvas.width * 0.5,
+      canvas.height * 0.5,
+      canvas.width * 0.72
+    );
+    bgGrad.addColorStop(0, "#11283d");
+    bgGrad.addColorStop(0.55, "#0b1929");
+    bgGrad.addColorStop(1, "#060e18");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Fundo sutil de grade aberta
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.07)";
-    ctx.lineWidth = 1;
-    for (let i = 1; i < GRID_SIZE; i++) {
-      const pos = i * CELL_SIZE;
-      ctx.beginPath();
-      ctx.moveTo(pos, 0);
-      ctx.lineTo(pos, canvas.height);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(0, pos);
-      ctx.lineTo(canvas.width, pos);
-      ctx.stroke();
-    }
-
-    // Indicador discreto do alvo do mouse/touch
-    if (pointerTarget && !gameOver) {
-      const tx = pointerTarget.x * CELL_SIZE;
-      const ty = pointerTarget.y * CELL_SIZE;
-      ctx.save();
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(tx, ty, CELL_SIZE * 0.45, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Desenha a fruta atual
-    const currentFruit = FRUITS[fruit.index];
-    const fx = fruit.x * CELL_SIZE + CELL_SIZE / 2;
-    const fy = fruit.y * CELL_SIZE + CELL_SIZE / 2;
-    ctx.font = `${Math.floor(CELL_SIZE * 0.82)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(currentFruit.emoji, fx, fy + 1);
-
-    // Desenha a cobrinha
-    for (let i = snake.length - 1; i >= 0; i--) {
-      const seg = snake[i];
-      const pad = i === 0 ? 1.5 : 2.5;
-      const x = seg.x * CELL_SIZE + pad;
-      const y = seg.y * CELL_SIZE + pad;
-      const size = CELL_SIZE - pad * 2;
-
-      ctx.fillStyle = i === 0 ? "#4ade80" : "#16a34a";
-      ctx.beginPath();
-      ctx.roundRect(x, y, size, size, i === 0 ? 6 : 5);
-      ctx.fill();
-
-      // Olhos na cabeça indicando sentido
-      if (i === 0) {
-        ctx.fillStyle = "#052e16";
-        const cx = seg.x * CELL_SIZE + CELL_SIZE / 2;
-        const cy = seg.y * CELL_SIZE + CELL_SIZE / 2;
-        const perpX = -dir.y;
-        const perpY = dir.x;
-        const eyeOffsetFwd = CELL_SIZE * 0.16;
-        const eyeOffsetSide = CELL_SIZE * 0.18;
-
-        const eye1X = cx + dir.x * eyeOffsetFwd + perpX * eyeOffsetSide;
-        const eye1Y = cy + dir.y * eyeOffsetFwd + perpY * eyeOffsetSide;
-        const eye2X = cx + dir.x * eyeOffsetFwd - perpX * eyeOffsetSide;
-        const eye2Y = cy + dir.y * eyeOffsetFwd - perpY * eyeOffsetSide;
-
+    // Pontos suaves em padrão orgânico (menos rígido que linhas cheias)
+    ctx.fillStyle = "rgba(125, 211, 252, 0.08)";
+    const dotRadius = 1.6;
+    for (let x = 1; x < GRID_SIZE; x++) {
+      for (let y = 1; y < GRID_SIZE; y++) {
         ctx.beginPath();
-        ctx.arc(eye1X, eye1Y, 2.3, 0, Math.PI * 2);
-        ctx.arc(eye2X, eye2Y, 2.3, 0, Math.PI * 2);
+        ctx.arc(x * CELL_SIZE, y * CELL_SIZE, dotRadius, 0, Math.PI * 2);
         ctx.fill();
       }
     }
+  }
+
+  function drawFruit(now) {
+    const currentFruit = FRUITS[fruit.index];
+    const fx = fruit.x * CELL_SIZE + CELL_SIZE / 2;
+    const fy = fruit.y * CELL_SIZE + CELL_SIZE / 2;
+    const pulse = 1 + Math.sin(now * 0.006) * 0.08;
+
+    // Halo suave atrás da fruta para destaque
+    ctx.save();
+    const glowGrad = ctx.createRadialGradient(fx, fy, CELL_SIZE * 0.1, fx, fy, CELL_SIZE * 1.15 * pulse);
+    glowGrad.addColorStop(0, currentFruit.glow);
+    glowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(fx, fy, CELL_SIZE * 1.15 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fruta ampliada (~1.25x da célula com leve pulsação)
+    const fontSize = Math.floor(CELL_SIZE * 1.24 * pulse);
+    ctx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+    ctx.fillText(currentFruit.emoji, fx, fy + 1);
+    ctx.restore();
+  }
+
+  function drawSnake() {
+    if (snake.length === 0) return;
+
+    const centers = snake.map(seg => ({
+      x: seg.x * CELL_SIZE + CELL_SIZE / 2,
+      y: seg.y * CELL_SIZE + CELL_SIZE / 2
+    }));
+
+    // Corpo contínuo arredondado conectando os segmentos adjacentes (sem atravessar wrap-around)
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    for (let i = snake.length - 1; i > 0; i--) {
+      const a = centers[i];
+      const b = centers[i - 1];
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+
+      // Só desenha traço contínuo se não houve salto de borda (wrap-around)
+      if (dist < CELL_SIZE * 1.8) {
+        const t = i / Math.max(1, snake.length - 1);
+        const thickness = CELL_SIZE * (0.86 - t * 0.26);
+        ctx.strokeStyle = i % 2 === 0 ? "#22c55e" : "#16a34a";
+        ctx.lineWidth = thickness;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    }
+
+    // Nós arredondados para deixar o afilamento até a cauda bem macio
+    for (let i = snake.length - 1; i >= 1; i--) {
+      const c = centers[i];
+      const t = i / Math.max(1, snake.length - 1);
+      const radius = CELL_SIZE * (0.43 - t * 0.13);
+      ctx.fillStyle = i % 2 === 0 ? "#22c55e" : "#16a34a";
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Cabeça arredondada e levemente maior
+    const head = centers[0];
+    const headRadius = CELL_SIZE * 0.50;
+
+    ctx.shadowColor = "rgba(74, 222, 128, 0.35)";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#4ade80";
+    ctx.beginPath();
+    ctx.arc(head.x, head.y, headRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Olhos expressivos orientados pelo sentido atual
+    const perpX = -dir.y;
+    const perpY = dir.x;
+    const eyeFwd = headRadius * 0.34;
+    const eyeSide = headRadius * 0.44;
+    const eyeRadius = Math.max(2.6, CELL_SIZE * 0.12);
+
+    const e1x = head.x + dir.x * eyeFwd + perpX * eyeSide;
+    const e1y = head.y + dir.y * eyeFwd + perpY * eyeSide;
+    const e2x = head.x + dir.x * eyeFwd - perpX * eyeSide;
+    const e2y = head.y + dir.y * eyeFwd - perpY * eyeSide;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(e1x, e1y, eyeRadius * 1.15, 0, Math.PI * 2);
+    ctx.arc(e2x, e2y, eyeRadius * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#052e16";
+    ctx.beginPath();
+    ctx.arc(e1x + dir.x * 1.1, e1y + dir.y * 1.1, eyeRadius * 0.65, 0, Math.PI * 2);
+    ctx.arc(e2x + dir.x * 1.1, e2y + dir.y * 1.1, eyeRadius * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawPointerGuide() {
+    if (!pointerTarget || gameOver) return;
+    const tx = pointerTarget.x * CELL_SIZE;
+    const ty = pointerTarget.y * CELL_SIZE;
+    ctx.save();
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(tx, ty, CELL_SIZE * 0.48, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw(now) {
+    drawBackground();
+    drawPointerGuide();
+    drawFruit(now);
+    drawSnake();
   }
 
   function loop(now) {
@@ -481,7 +556,7 @@ GAME_HTML = """
       lastStepTime = now - (elapsed % stepMs);
       step();
     }
-    draw();
+    draw(now);
     requestAnimationFrame(loop);
   }
 
