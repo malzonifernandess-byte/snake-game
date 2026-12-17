@@ -559,4 +559,213 @@ GAME_HTML = """
   function drawSnake(interpT, now) {
     if (snake.length === 0) return;
 
-    const centers
+    const centers = getRealisticPositions(interpT, now);
+    const total = centers.length;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Sombra projetada no piso da arena para efeito de profundidade
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetX = 3;
+    ctx.shadowOffsetY = 6;
+    for (let i = total - 1; i > 0; i--) {
+      const a = centers[i];
+      const b = centers[i - 1];
+      if (Math.hypot(b.x - a.x, b.y - a.y) < CELL_SIZE * 1.8) {
+        const r = Math.max(realisticRadius(i, total), realisticRadius(i - 1, total));
+        ctx.strokeStyle = "rgba(2, 6, 12, 0.65)";
+        ctx.lineWidth = r * 2;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Contorno escuro externo do corpo
+    for (let i = total - 1; i > 0; i--) {
+      const a = centers[i];
+      const b = centers[i - 1];
+      if (Math.hypot(b.x - a.x, b.y - a.y) < CELL_SIZE * 1.8) {
+        const r = Math.max(realisticRadius(i, total), realisticRadius(i - 1, total));
+        ctx.strokeStyle = "#052e16";
+        ctx.lineWidth = r * 2 + 3.2;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    }
+
+    // Corpo com tons naturais de réptil (verde-oliva / esmeralda / verde-musgo)
+    for (let i = total - 1; i > 0; i--) {
+      const a = centers[i];
+      const b = centers[i - 1];
+      if (Math.hypot(b.x - a.x, b.y - a.y) < CELL_SIZE * 1.8) {
+        const r = Math.max(realisticRadius(i, total), realisticRadius(i - 1, total));
+        ctx.strokeStyle = i % 2 === 0 ? "#15803d" : "#166534";
+        ctx.lineWidth = r * 2;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    }
+
+    // Escamas dorsais e articulações ao longo do corpo
+    for (let i = total - 1; i >= 1; i--) {
+      const c = centers[i];
+      const r = realisticRadius(i, total);
+      const prevC = centers[i - 1];
+      const angle = Math.atan2(prevC.y - c.y, prevC.x - c.x);
+
+      ctx.fillStyle = i % 2 === 0 ? "#16a34a" : "#15803d";
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Desenho de escama dorsal oval
+      if (r > 3.2) {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(angle);
+        ctx.fillStyle = i % 2 === 0 ? "rgba(187, 247, 208, 0.28)" : "rgba(134, 239, 172, 0.20)";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.55, r * 0.34, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Língua bifurcada realista animada
+    const head = centers[0];
+    const headR = realisticRadius(0, total);
+    const tongueCycle = Math.sin(now * 0.013);
+    if (!gameOver && tongueCycle > -0.1) {
+      const ext = headR * (0.45 + Math.max(0, tongueCycle) * 0.45);
+      const baseX = head.x + dir.x * (headR * 0.88);
+      const baseY = head.y + dir.y * (headR * 0.88);
+      const tipX = baseX + dir.x * ext;
+      const tipY = baseY + dir.y * ext;
+      const perpX = -dir.y;
+      const perpY = dir.x;
+      const forkLen = headR * 0.24;
+      const forkSpread = headR * 0.16;
+
+      ctx.strokeStyle = "#e11d48";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(baseX, baseY);
+      ctx.lineTo(tipX, tipY);
+      ctx.lineTo(tipX + dir.x * forkLen + perpX * forkSpread, tipY + dir.y * forkLen + perpY * forkSpread);
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX + dir.x * forkLen - perpX * forkSpread, tipY + dir.y * forkLen - perpY * forkSpread);
+      ctx.stroke();
+    }
+
+    // Cabeça realista levemente alongada no sentido do movimento
+    const headAngle = Math.atan2(dir.y, dir.x);
+    ctx.save();
+    ctx.translate(head.x, head.y);
+    ctx.rotate(headAngle);
+
+    const headGrad = ctx.createRadialGradient(-headR * 0.15, 0, headR * 0.1, 0, 0, headR * 1.2);
+    headGrad.addColorStop(0, "#4ade80");
+    headGrad.addColorStop(0.65, "#16a34a");
+    headGrad.addColorStop(1, "#14532d");
+
+    ctx.fillStyle = headGrad;
+    ctx.strokeStyle = "#052e16";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, headR * 1.16, headR * 0.94, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pequenas narinas na ponta da cabeça
+    ctx.fillStyle = "#052e16";
+    ctx.beginPath();
+    ctx.arc(headR * 0.72, -headR * 0.22, 1.3, 0, Math.PI * 2);
+    ctx.arc(headR * 0.72, headR * 0.22, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Olhos com íris amarela/dourada, pupila vertical e brilho
+    const eyeX = headR * 0.22;
+    const eyeY = headR * 0.56;
+    const eyeR = Math.max(3.2, headR * 0.25);
+
+    for (const side of [-1, 1]) {
+      const ey = eyeY * side;
+      ctx.fillStyle = "#fef08a";
+      ctx.strokeStyle = "#052e16";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(eyeX, ey, eyeR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pupila vertical de cobra
+      ctx.fillStyle = "#090d16";
+      ctx.beginPath();
+      ctx.ellipse(eyeX + 0.6, ey, eyeR * 0.28, eyeR * 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brilho no olho
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(eyeX + eyeR * 0.28, ey - eyeR * 0.28, eyeR * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawPointerGuide() {
+    if (!pointerTarget || gameOver) return;
+    const tx = pointerTarget.x * CELL_SIZE;
+    const ty = pointerTarget.y * CELL_SIZE;
+    ctx.save();
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.42)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(tx, ty, CELL_SIZE * 0.48, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw(now, interpT) {
+    drawBackground(now);
+    drawPointerGuide();
+    drawFruit(now);
+    drawSnake(interpT, now);
+  }
+
+  function loop(now) {
+    if (!lastStepTime) lastStepTime = now;
+    const elapsed = now - lastStepTime;
+
+    if (!gameOver && elapsed >= stepMs) {
+      lastStepTime = now - (elapsed % stepMs);
+      step();
+    }
+
+    const interpT = gameOver ? 1 : Math.min(1, Math.max(0, (now - lastStepTime) / stepMs));
+    draw(now, interpT);
+    requestAnimationFrame(loop);
+  }
+
+  resetGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
+"""
+
+components.html(GAME_HTML, height=640, scrolling=False)
