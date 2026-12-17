@@ -65,20 +65,20 @@ GAME_HTML = """
     grid-template-columns: repeat(3, 1fr);
     gap: 10px;
     background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 50%, #dcfce7 100%);
-    border: 2px solid #86efac;
+    border: 2px solid #4ade80;
     border-radius: 16px;
     padding: 10px 12px;
     margin-bottom: 10px;
-    box-shadow: 0 8px 20px rgba(22, 101, 52, 0.14);
+    box-shadow: 0 8px 20px rgba(5, 46, 22, 0.22);
   }
   .hud-card {
-    background: rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.88);
     border: 1px solid #bbf7d0;
     border-radius: 12px;
     padding: 7px 12px;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 2px 6px rgba(21, 128, 61, 0.06);
+    box-shadow: 0 2px 6px rgba(21, 128, 61, 0.08);
   }
   .hud-card.center {
     align-items: center;
@@ -112,9 +112,9 @@ GAME_HTML = """
     aspect-ratio: 1 / 1;
     border-radius: 18px;
     overflow: hidden;
-    border: 3px solid #4ade80;
-    box-shadow: 0 16px 34px rgba(20, 83, 45, 0.24);
-    background: #86efac;
+    border: 3px solid #22c55e;
+    box-shadow: 0 16px 34px rgba(5, 46, 22, 0.36);
+    background: #14532d;
     touch-action: none;
   }
   canvas {
@@ -126,7 +126,7 @@ GAME_HTML = """
   .overlay {
     position: absolute;
     inset: 0;
-    background: rgba(5, 46, 22, 0.86);
+    background: rgba(5, 46, 22, 0.88);
     backdrop-filter: blur(5px);
     display: none;
     flex-direction: column;
@@ -193,8 +193,8 @@ GAME_HTML = """
       <span class="hud-value score-highlight" id="scoreDisplay">0</span>
     </div>
     <div class="hud-card center">
-      <span class="hud-label">🍓 Fruta</span>
-      <span class="hud-value" id="fruitNameDisplay">🍎</span>
+      <span class="hud-label">🍓 Comidas</span>
+      <span class="hud-value" id="fruitNameDisplay">🍎🍌🍓</span>
     </div>
     <div class="hud-card right">
       <span class="hud-label">⚡ Velocidade</span>
@@ -232,21 +232,25 @@ GAME_HTML = """
   // Arena aberta, sem obstáculos internos
   const GRID_SIZE = 27;
   const CELL_SIZE = canvas.width / GRID_SIZE;
+  const FOOD_COUNT = 6;
 
   // Velocidade inicial baixa e aceleração progressiva ao comer frutas
   const INITIAL_STEP_MS = 195;
   const MIN_STEP_MS = 50;
   const SPEED_STEP_REDUCTION = 7.5;
 
-  // Catálogo de frutas para troca a cada ponto
-  const FRUITS = [
-    { name: "Maçã", emoji: "🍎", glow: "rgba(239, 68, 68, 0.36)" },
-    { name: "Banana", emoji: "🍌", glow: "rgba(234, 179, 8, 0.36)" },
-    { name: "Morango", emoji: "🍓", glow: "rgba(244, 63, 94, 0.36)" },
-    { name: "Uva", emoji: "🍇", glow: "rgba(168, 85, 247, 0.36)" },
-    { name: "Laranja", emoji: "🍊", glow: "rgba(249, 115, 22, 0.36)" },
-    { name: "Melancia", emoji: "🍉", glow: "rgba(22, 163, 74, 0.36)" },
-    { name: "Abacaxi", emoji: "🍍", glow: "rgba(234, 179, 8, 0.36)" }
+  // Catálogo de comidas/frutas espalhadas pelo mapa
+  const FOODS = [
+    { name: "Maçã", emoji: "🍎", glow: "rgba(248, 113, 113, 0.36)" },
+    { name: "Banana", emoji: "🍌", glow: "rgba(250, 204, 21, 0.36)" },
+    { name: "Morango", emoji: "🍓", glow: "rgba(251, 113, 133, 0.36)" },
+    { name: "Uva", emoji: "🍇", glow: "rgba(192, 132, 252, 0.36)" },
+    { name: "Laranja", emoji: "🍊", glow: "rgba(251, 146, 60, 0.36)" },
+    { name: "Melancia", emoji: "🍉", glow: "rgba(74, 222, 128, 0.36)" },
+    { name: "Abacaxi", emoji: "🍍", glow: "rgba(250, 204, 21, 0.36)" },
+    { name: "Hambúrguer", emoji: "🍔", glow: "rgba(251, 191, 36, 0.36)" },
+    { name: "Pizza", emoji: "🍕", glow: "rgba(249, 115, 22, 0.36)" },
+    { name: "Rosquinha", emoji: "🍩", glow: "rgba(244, 114, 182, 0.36)" }
   ];
 
   let snake = [];
@@ -254,29 +258,28 @@ GAME_HTML = """
   let dir = { x: 1, y: 0 };
   let queuedDir = null;
   let pointerTarget = null;
-  let fruit = { x: 18, y: 13, index: 0 };
+  let foods = [];
   let score = 0;
   let stepMs = INITIAL_STEP_MS;
   let lastStepTime = 0;
   let gameOver = false;
-  let lastFruitIndex = -1;
 
   function cloneSnake(arr) {
     return arr.map(seg => ({ x: seg.x, y: seg.y }));
   }
 
-  function pickNextFruitIndex() {
-    if (FRUITS.length === 1) return 0;
-    let idx = Math.floor(Math.random() * FRUITS.length);
-    if (idx === lastFruitIndex) {
-      idx = (idx + 1) % FRUITS.length;
-    }
-    lastFruitIndex = idx;
-    return idx;
+  function pickFoodIndex(avoidSet) {
+    const candidates = FOODS.map((_, i) => i).filter(i => !avoidSet.has(i));
+    const pool = candidates.length > 0 ? candidates : FOODS.map((_, i) => i);
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  function spawnFruit() {
+  function spawnSingleFood(excludeFoods = foods) {
     const occupied = new Set(snake.map(seg => `${seg.x},${seg.y}`));
+    for (const f of excludeFoods) {
+      occupied.add(`${f.x},${f.y}`);
+    }
+
     const freeCells = [];
     for (let x = 0; x < GRID_SIZE; x++) {
       for (let y = 0; y < GRID_SIZE; y++) {
@@ -286,19 +289,29 @@ GAME_HTML = """
         }
       }
     }
-    if (freeCells.length === 0) return;
+    if (freeCells.length === 0) return null;
+
+    const activeIndices = new Set(excludeFoods.map(f => f.index));
     const spot = freeCells[Math.floor(Math.random() * freeCells.length)];
-    fruit = {
+    return {
       x: spot.x,
       y: spot.y,
-      index: pickNextFruitIndex()
+      index: pickFoodIndex(activeIndices)
     };
+  }
+
+  function populateFoods() {
+    foods = [];
+    for (let i = 0; i < FOOD_COUNT; i++) {
+      const nextFood = spawnSingleFood(foods);
+      if (nextFood) foods.push(nextFood);
+    }
   }
 
   function updateHud() {
     scoreDisplay.textContent = String(score);
-    const currentFruit = FRUITS[fruit.index];
-    fruitNameDisplay.textContent = currentFruit.emoji;
+    const preview = foods.slice(0, 3).map(f => FOODS[f.index].emoji).join("");
+    fruitNameDisplay.textContent = preview || "🍎";
     const multiplier = (INITIAL_STEP_MS / stepMs).toFixed(1);
     speedDisplay.textContent = `${multiplier}x`;
   }
@@ -326,7 +339,7 @@ GAME_HTML = """
     gameOver = false;
     lastStepTime = performance.now();
     overlay.classList.remove("visible");
-    spawnFruit();
+    populateFoods();
     updateHud();
   }
 
@@ -444,7 +457,9 @@ GAME_HTML = """
     }
 
     const nextHead = { x: nextX, y: nextY };
-    const willEat = (nextX === fruit.x && nextY === fruit.y);
+    const eatenIndex = foods.findIndex(f => f.x === nextX && f.y === nextY);
+    const willEat = eatenIndex !== -1;
+
     const bodyToCheck = willEat ? snake : snake.slice(0, snake.length - 1);
     const hitSelf = bodyToCheck.some(seg => seg.x === nextHead.x && seg.y === nextHead.y);
 
@@ -458,7 +473,9 @@ GAME_HTML = """
     if (willEat) {
       score += 1;
       stepMs = Math.max(MIN_STEP_MS, stepMs - SPEED_STEP_REDUCTION);
-      spawnFruit();
+      const remaining = foods.filter((_, idx) => idx !== eatenIndex);
+      const replacement = spawnSingleFood(remaining);
+      foods = replacement ? [...remaining, replacement] : remaining;
       updateHud();
     } else {
       snake.pop();
@@ -466,60 +483,61 @@ GAME_HTML = """
   }
 
   function drawBackground() {
-    // Fundo verde claro limpo, sem círculos decorativos
+    // Verde um pouco mais escuro e limpo, sem círculos decorativos
     const bgGrad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-    bgGrad.addColorStop(0, "#bbf7d0");
-    bgGrad.addColorStop(0.5, "#86efac");
-    bgGrad.addColorStop(1, "#6ee7b7");
+    bgGrad.addColorStop(0, "#166534");
+    bgGrad.addColorStop(0.5, "#14532d");
+    bgGrad.addColorStop(1, "#0f3f22");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Faixas suaves alternadas em verde claro
+    // Faixas suaves alternadas em verde médio-escuro
     const stripeSize = CELL_SIZE * 3;
     for (let gx = 0; gx < GRID_SIZE / 3; gx++) {
       for (let gy = 0; gy < GRID_SIZE / 3; gy++) {
         if ((gx + gy) % 2 === 0) {
-          ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+          ctx.fillStyle = "rgba(134, 239, 172, 0.055)";
           ctx.fillRect(gx * stripeSize, gy * stripeSize, stripeSize, stripeSize);
         }
       }
     }
 
-    // Borda de limite clara
+    // Borda de limite
     ctx.save();
-    ctx.strokeStyle = "rgba(220, 38, 38, 0.45)";
+    ctx.strokeStyle = "rgba(248, 113, 113, 0.45)";
     ctx.lineWidth = 4;
     ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
     ctx.restore();
   }
 
-  function drawFruit(now) {
-    const currentFruit = FRUITS[fruit.index];
-    const fx = fruit.x * CELL_SIZE + CELL_SIZE / 2;
-    const fy = fruit.y * CELL_SIZE + CELL_SIZE / 2;
-    const pulse = 1 + Math.sin(now * 0.0065) * 0.085;
+  function drawFoods(now) {
+    foods.forEach((f, i) => {
+      const foodItem = FOODS[f.index];
+      const fx = f.x * CELL_SIZE + CELL_SIZE / 2;
+      const fy = f.y * CELL_SIZE + CELL_SIZE / 2;
+      const pulse = 1 + Math.sin(now * 0.0065 + i * 1.1) * 0.085;
 
-    ctx.save();
-    const glowGrad = ctx.createRadialGradient(fx, fy, CELL_SIZE * 0.15, fx, fy, CELL_SIZE * 1.48 * pulse);
-    glowGrad.addColorStop(0, currentFruit.glow);
-    glowGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-    ctx.fillStyle = glowGrad;
-    ctx.beginPath();
-    ctx.arc(fx, fy, CELL_SIZE * 1.48 * pulse, 0, Math.PI * 2);
-    ctx.fill();
+      ctx.save();
+      const glowGrad = ctx.createRadialGradient(fx, fy, CELL_SIZE * 0.15, fx, fy, CELL_SIZE * 1.48 * pulse);
+      glowGrad.addColorStop(0, foodItem.glow);
+      glowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glowGrad;
+      ctx.beginPath();
+      ctx.arc(fx, fy, CELL_SIZE * 1.48 * pulse, 0, Math.PI * 2);
+      ctx.fill();
 
-    const fontSize = Math.floor(CELL_SIZE * 1.44 * pulse);
-    ctx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(5, 46, 22, 0.28)";
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetY = 3;
-    ctx.fillText(currentFruit.emoji, fx, fy + 1);
-    ctx.restore();
+      const fontSize = Math.floor(CELL_SIZE * 1.44 * pulse);
+      ctx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+      ctx.shadowBlur = 9;
+      ctx.shadowOffsetY = 3;
+      ctx.fillText(foodItem.emoji, fx, fy + 1);
+      ctx.restore();
+    });
   }
 
-  // Movimento livre e contínuo entre os passos
   function getFreeSmoothPositions(interpT) {
     return snake.map((seg, i) => {
       const prev = prevSnake[Math.min(i, prevSnake.length - 1)] || seg;
@@ -556,9 +574,8 @@ GAME_HTML = """
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Sombra suave no piso verde claro
     ctx.save();
-    ctx.shadowColor = "rgba(5, 46, 22, 0.28)";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
     ctx.shadowBlur = 10;
     ctx.shadowOffsetX = 2;
     ctx.shadowOffsetY = 5;
@@ -566,7 +583,7 @@ GAME_HTML = """
       const a = centers[i];
       const b = centers[i - 1];
       const r = Math.max(segmentRadius(i, total), segmentRadius(i - 1, total));
-      ctx.strokeStyle = "rgba(5, 46, 22, 0.35)";
+      ctx.strokeStyle = "rgba(4, 20, 10, 0.45)";
       ctx.lineWidth = r * 2;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
@@ -575,7 +592,6 @@ GAME_HTML = """
     }
     ctx.restore();
 
-    // Contorno escuro externo
     for (let i = total - 1; i > 0; i--) {
       const a = centers[i];
       const b = centers[i - 1];
@@ -588,7 +604,6 @@ GAME_HTML = """
       ctx.stroke();
     }
 
-    // Corpo com tons naturais e escamas
     for (let i = total - 1; i > 0; i--) {
       const a = centers[i];
       const b = centers[i - 1];
@@ -624,7 +639,6 @@ GAME_HTML = """
       }
     }
 
-    // Língua bifurcada animada
     const head = centers[0];
     const headR = segmentRadius(0, total);
     const tongueCycle = Math.sin(now * 0.013);
@@ -650,7 +664,6 @@ GAME_HTML = """
       ctx.stroke();
     }
 
-    // Cabeça realista
     const headAngle = Math.atan2(dir.y, dir.x);
     ctx.save();
     ctx.translate(head.x, head.y);
@@ -709,7 +722,7 @@ GAME_HTML = """
     const tx = pointerTarget.x * CELL_SIZE;
     const ty = pointerTarget.y * CELL_SIZE;
     ctx.save();
-    ctx.strokeStyle = "rgba(5, 46, 22, 0.35)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(tx, ty, CELL_SIZE * 0.48, 0, Math.PI * 2);
@@ -720,7 +733,7 @@ GAME_HTML = """
   function draw(now, interpT) {
     drawBackground();
     drawPointerGuide();
-    drawFruit(now);
+    drawFoods(now);
     drawSnake(interpT, now);
   }
 
