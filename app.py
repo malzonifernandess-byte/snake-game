@@ -246,4 +246,416 @@ GAME_HTML = """
   }
 
   function pickNextFruitIndex() {
-    if (FRUITS
+    if (FRUITS.length === 1) return 0;
+    let idx = Math.floor(Math.random() * FRUITS.length);
+    if (idx === lastFruitIndex) {
+      idx = (idx + 1) % FRUITS.length;
+    }
+    lastFruitIndex = idx;
+    return idx;
+  }
+
+  function spawnFruit() {
+    const occupied = new Set(snake.map(seg => `${seg.x},${seg.y}`));
+    const freeCells = [];
+    for (let x = 0; x < GRID_SIZE; x++) {
+      for (let y = 0; y < GRID_SIZE; y++) {
+        const key = `${x},${y}`;
+        if (!occupied.has(key)) {
+          freeCells.push({ x, y });
+        }
+      }
+    }
+    if (freeCells.length === 0) return;
+    const spot = freeCells[Math.floor(Math.random() * freeCells.length)];
+    fruit = {
+      x: spot.x,
+      y: spot.y,
+      index: pickNextFruitIndex()
+    };
+  }
+
+  function updateHud() {
+    scoreDisplay.textContent = String(score);
+    const currentFruit = FRUITS[fruit.index];
+    fruitNameDisplay.textContent = currentFruit.emoji;
+    const multiplier = (INITIAL_STEP_MS / stepMs).toFixed(1);
+    speedDisplay.textContent = `${multiplier}x`;
+  }
+
+  function resetGame() {
+    const mid = Math.floor(GRID_SIZE / 2);
+    snake = [
+      { x: mid, y: mid },
+      { x: mid - 1, y: mid },
+      { x: mid - 2, y: mid }
+    ];
+    prevSnake = cloneSnake(snake);
+    dir = { x: 1, y: 0 };
+    pointerTarget = null;
+    score = 0;
+    stepMs = INITIAL_STEP_MS;
+    gameOver = false;
+    lastStepTime = performance.now();
+    overlay.classList.remove("visible");
+    spawnFruit();
+    updateHud();
+  }
+
+  function updatePointerFromClientPos(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const normX = ((clientX - rect.left) / rect.width) * canvas.width;
+    const normY = ((clientY - rect.top) / rect.height) * canvas.height;
+    pointerTarget = {
+      x: normX / CELL_SIZE,
+      y: normY / CELL_SIZE
+    };
+  }
+
+  canvas.addEventListener("mousemove", (e) => {
+    updatePointerFromClientPos(e.clientX, e.clientY);
+  });
+
+  canvas.addEventListener("mousedown", (e) => {
+    updatePointerFromClientPos(e.clientX, e.clientY);
+  });
+
+  canvas.addEventListener("touchstart", (e) => {
+    if (e.touches.length > 0) {
+      e.preventDefault();
+      updatePointerFromClientPos(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  }, { passive: false });
+
+  canvas.addEventListener("touchmove", (e) => {
+    if (e.touches.length > 0) {
+      e.preventDefault();
+      updatePointerFromClientPos(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  }, { passive: false });
+
+  restartBtn.addEventListener("click", () => {
+    resetGame();
+  });
+
+  function chooseDirectionFromPointer() {
+    if (!pointerTarget || snake.length === 0) return;
+    const head = snake[0];
+    const dx = pointerTarget.x - (head.x + 0.5);
+    const dy = pointerTarget.y - (head.y + 0.5);
+
+    if (Math.hypot(dx, dy) < 0.35) return;
+
+    const candidates = [];
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      candidates.push({ x: dx > 0 ? 1 : -1, y: 0 });
+      candidates.push({ x: 0, y: dy > 0 ? 1 : -1 });
+    } else {
+      candidates.push({ x: 0, y: dy > 0 ? 1 : -1 });
+      candidates.push({ x: dx > 0 ? 1 : -1, y: 0 });
+    }
+
+    for (const cand of candidates) {
+      const isOpposite = (cand.x === -dir.x && cand.y === -dir.y);
+      if (!isOpposite) {
+        dir = cand;
+        break;
+      }
+    }
+  }
+
+  function step() {
+    if (gameOver) return;
+
+    prevSnake = cloneSnake(snake);
+    chooseDirectionFromPointer();
+
+    const head = snake[0];
+    const nextX = (head.x + dir.x + GRID_SIZE) % GRID_SIZE;
+    const nextY = (head.y + dir.y + GRID_SIZE) % GRID_SIZE;
+    const nextHead = { x: nextX, y: nextY };
+
+    const willEat = (nextX === fruit.x && nextY === fruit.y);
+    const bodyToCheck = willEat ? snake : snake.slice(0, snake.length - 1);
+    const hitSelf = bodyToCheck.some(seg => seg.x === nextHead.x && seg.y === nextHead.y);
+
+    if (hitSelf) {
+      gameOver = true;
+      finalScoreDisplay.textContent = String(score);
+      overlay.classList.add("visible");
+      return;
+    }
+
+    snake.unshift(nextHead);
+
+    if (willEat) {
+      score += 1;
+      stepMs = Math.max(MIN_STEP_MS, stepMs - SPEED_STEP_REDUCTION);
+      spawnFruit();
+      updateHud();
+    } else {
+      snake.pop();
+    }
+  }
+
+  function drawBackground(now) {
+    // Fundo mais colorido com gradiente vibrante em tons de violeta, azul e índigo
+    const bgGrad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    bgGrad.addColorStop(0, "#1e1b4b");
+    bgGrad.addColorStop(0.5, "#0f2942");
+    bgGrad.addColorStop(1, "#132a2e");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Manchas de luz coloridas suaves em movimento lento
+    const orbs = [
+      {
+        x: canvas.width * (0.25 + Math.cos(now * 0.0004) * 0.14),
+        y: canvas.height * (0.28 + Math.sin(now * 0.00035) * 0.12),
+        r: canvas.width * 0.42,
+        color: "rgba(168, 85, 247, 0.18)"
+      },
+      {
+        x: canvas.width * (0.76 + Math.sin(now * 0.00032) * 0.14),
+        y: canvas.height * (0.32 + Math.cos(now * 0.00038) * 0.12),
+        r: canvas.width * 0.4,
+        color: "rgba(56, 189, 248, 0.18)"
+      },
+      {
+        x: canvas.width * (0.5 + Math.cos(now * 0.00028) * 0.16),
+        y: canvas.height * (0.76 + Math.sin(now * 0.00034) * 0.12),
+        r: canvas.width * 0.44,
+        color: "rgba(251, 146, 60, 0.14)"
+      },
+      {
+        x: canvas.width * (0.72 + Math.cos(now * 0.0003) * 0.1),
+        y: canvas.height * (0.72 + Math.sin(now * 0.0003) * 0.1),
+        r: canvas.width * 0.36,
+        color: "rgba(52, 211, 153, 0.15)"
+      }
+    ];
+
+    for (const orb of orbs) {
+      const grad = ctx.createRadialGradient(orb.x, orb.y, 10, orb.x, orb.y, orb.r);
+      grad.addColorStop(0, orb.color);
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pontos coloridos discretos na grade
+    const dotColors = [
+      "rgba(244, 114, 182, 0.18)",
+      "rgba(56, 189, 248, 0.18)",
+      "rgba(250, 204, 21, 0.18)",
+      "rgba(74, 222, 128, 0.18)"
+    ];
+    for (let x = 1; x < GRID_SIZE; x++) {
+      for (let y = 1; y < GRID_SIZE; y++) {
+        const c = dotColors[(x + y) % dotColors.length];
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.arc(x * CELL_SIZE, y * CELL_SIZE, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawFruit(now) {
+    const currentFruit = FRUITS[fruit.index];
+    const fx = fruit.x * CELL_SIZE + CELL_SIZE / 2;
+    const fy = fruit.y * CELL_SIZE + CELL_SIZE / 2;
+    const pulse = 1 + Math.sin(now * 0.0065) * 0.085;
+
+    ctx.save();
+    const glowGrad = ctx.createRadialGradient(fx, fy, CELL_SIZE * 0.15, fx, fy, CELL_SIZE * 1.48 * pulse);
+    glowGrad.addColorStop(0, currentFruit.glow);
+    glowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(fx, fy, CELL_SIZE * 1.48 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    const fontSize = Math.floor(CELL_SIZE * 1.44 * pulse);
+    ctx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
+    ctx.fillText(currentFruit.emoji, fx, fy + 1);
+    ctx.restore();
+  }
+
+  function easeInOutSine(t) {
+    return -(Math.cos(Math.PI * t) - 1) / 2;
+  }
+
+  function getSmoothPositions(interpT, now) {
+    const eased = easeInOutSine(interpT);
+    const total = snake.length;
+
+    return snake.map((seg, i) => {
+      const prev = prevSnake[Math.min(i, prevSnake.length - 1)] || seg;
+      const dx = seg.x - prev.x;
+      const dy = seg.y - prev.y;
+
+      const wrapped = Math.abs(dx) > 1 || Math.abs(dy) > 1;
+      const ix = wrapped ? seg.x : prev.x + dx * eased;
+      const iy = wrapped ? seg.y : prev.y + dy * eased;
+
+      let waveX = 0;
+      let waveY = 0;
+      if (i > 0 && !wrapped) {
+        const segDx = wrapped ? dir.x : (seg.x - prev.x || dir.x);
+        const segDy = wrapped ? dir.y : (seg.y - prev.y || dir.y);
+        const len = Math.hypot(segDx, segDy) || 1;
+        const perpX = -segDy / len;
+        const perpY = segDx / len;
+        const waveAmp = Math.min(0.1, (i / Math.max(1, total)) * 0.1);
+        const phase = now * 0.007 - i * 0.65;
+        const offset = Math.sin(phase) * waveAmp;
+        waveX = perpX * offset;
+        waveY = perpY * offset;
+      }
+
+      return {
+        x: (ix + waveX) * CELL_SIZE + CELL_SIZE / 2,
+        y: (iy + waveY) * CELL_SIZE + CELL_SIZE / 2
+      };
+    });
+  }
+
+  function circularSegmentRadius(index, total) {
+    if (index === 0) return CELL_SIZE * 0.5;
+    const t = index / Math.max(1, total - 1);
+    // Círculos bem definidos que vão reduzindo suavemente até a cauda
+    return CELL_SIZE * (0.43 * (1 - t * 0.62));
+  }
+
+  function drawSnake(interpT, now) {
+    if (snake.length === 0) return;
+
+    const centers = getSmoothPositions(interpT, now);
+    const total = centers.length;
+
+    ctx.save();
+
+    // Desenha da cauda até a cabeça para cada círculo aparecer nítido e sobreposto com naturalidade
+    for (let i = total - 1; i >= 1; i--) {
+      const c = centers[i];
+      const r = circularSegmentRadius(i, total);
+      const t = i / Math.max(1, total - 1);
+
+      ctx.fillStyle = t < 0.5 ? "#22c55e" : "#16a34a";
+      ctx.strokeStyle = "#064e3b";
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pequeno brilho circular interno para reforçar o formato de esfera/círculo
+      if (r > 4) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+        ctx.beginPath();
+        ctx.arc(c.x - r * 0.25, c.y - r * 0.25, r * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Cabeça circular em destaque
+    const head = centers[0];
+    const headR = circularSegmentRadius(0, total);
+
+    ctx.shadowColor = "rgba(74, 222, 128, 0.38)";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "#4ade80";
+    ctx.strokeStyle = "#064e3b";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(head.x, head.y, headR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Olhos circulares com brilho
+    const perpX = -dir.y;
+    const perpY = dir.x;
+    const eyeFwd = headR * 0.26;
+    const eyeSide = headR * 0.45;
+    const eyeR = Math.max(3, headR * 0.24);
+
+    const e1x = head.x + dir.x * eyeFwd + perpX * eyeSide;
+    const e1y = head.y + dir.y * eyeFwd + perpY * eyeSide;
+    const e2x = head.x + dir.x * eyeFwd - perpX * eyeSide;
+    const e2y = head.y + dir.y * eyeFwd - perpY * eyeSide;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(e1x, e1y, eyeR, 0, Math.PI * 2);
+    ctx.arc(e2x, e2y, eyeR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#052e16";
+    ctx.beginPath();
+    ctx.arc(e1x + dir.x * 1.1, e1y + dir.y * 1.1, eyeR * 0.58, 0, Math.PI * 2);
+    ctx.arc(e2x + dir.x * 1.1, e2y + dir.y * 1.1, eyeR * 0.58, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(e1x + dir.x * 1.4 - perpX * 0.5, e1y + dir.y * 1.4 - perpY * 0.5, eyeR * 0.22, 0, Math.PI * 2);
+    ctx.arc(e2x + dir.x * 1.4 + perpX * 0.5, e2y + dir.y * 1.4 + perpY * 0.5, eyeR * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawPointerGuide() {
+    if (!pointerTarget || gameOver) return;
+    const tx = pointerTarget.x * CELL_SIZE;
+    const ty = pointerTarget.y * CELL_SIZE;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(tx, ty, CELL_SIZE * 0.48, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw(now, interpT) {
+    drawBackground(now);
+    drawPointerGuide();
+    drawFruit(now);
+    drawSnake(interpT, now);
+  }
+
+  function loop(now) {
+    if (!lastStepTime) lastStepTime = now;
+    const elapsed = now - lastStepTime;
+
+    if (!gameOver && elapsed >= stepMs) {
+      lastStepTime = now - (elapsed % stepMs);
+      step();
+    }
+
+    const interpT = gameOver ? 1 : Math.min(1, Math.max(0, (now - lastStepTime) / stepMs));
+    draw(now, interpT);
+    requestAnimationFrame(loop);
+  }
+
+  resetGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
+"""
+
+components.html(GAME_HTML, height=640, scrolling=False)
