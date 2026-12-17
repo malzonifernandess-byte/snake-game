@@ -64,7 +64,7 @@ GAME_HTML = """
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: linear-gradient(135deg, #f8fafc 0%, #e0f2fe 50%, #dcfce7 100%);
+    background: linear-gradient(135deg, #fff1f2 0%, #eff6ff 50%, #f0fdf4 100%);
     border: 2px solid #94a3b8;
     border-radius: 14px;
     padding: 10px 18px;
@@ -94,9 +94,9 @@ GAME_HTML = """
     aspect-ratio: 1 / 1;
     border-radius: 18px;
     overflow: hidden;
-    border: 3px solid #22d3ee;
+    border: 3px solid #38bdf8;
     box-shadow: 0 18px 38px rgba(6, 18, 34, 0.45);
-    background: #07111e;
+    background: #090d24;
     touch-action: none;
   }
   canvas {
@@ -108,7 +108,7 @@ GAME_HTML = """
   .overlay {
     position: absolute;
     inset: 0;
-    background: rgba(7, 17, 30, 0.88);
+    background: rgba(9, 13, 36, 0.88);
     backdrop-filter: blur(5px);
     display: none;
     flex-direction: column;
@@ -400,27 +400,20 @@ GAME_HTML = """
   }
 
   function drawBackground(now) {
-    // Fundo temático de arena de jogo com piso de ladrilhos diagonais e iluminação
-    const bgGrad = ctx.createRadialGradient(
-      canvas.width * 0.5,
-      canvas.height * 0.45,
-      canvas.width * 0.05,
-      canvas.width * 0.5,
-      canvas.height * 0.5,
-      canvas.width * 0.75
-    );
-    bgGrad.addColorStop(0, "#173452");
-    bgGrad.addColorStop(0.55, "#0d1f36");
-    bgGrad.addColorStop(1, "#060e1a");
+    // Fundo colorido estilo arena de jogo
+    const bgGrad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    bgGrad.addColorStop(0, "#1e1b4b");
+    bgGrad.addColorStop(0.5, "#0f294a");
+    bgGrad.addColorStop(1, "#0b332c");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Piso quadriculado alternado estilo arena de jogo
+    // Piso quadriculado alternado suave
     const tile = CELL_SIZE * 3;
     for (let gx = 0; gx < GRID_SIZE / 3; gx++) {
       for (let gy = 0; gy < GRID_SIZE / 3; gy++) {
         if ((gx + gy) % 2 === 0) {
-          ctx.fillStyle = "rgba(56, 189, 248, 0.032)";
+          ctx.fillStyle = "rgba(255, 255, 255, 0.03)";
           ctx.fillRect(gx * tile, gy * tile, tile, tile);
         }
       }
@@ -430,21 +423,27 @@ GAME_HTML = """
     const lights = [
       {
         x: canvas.width * (0.25 + Math.cos(now * 0.0004) * 0.14),
-        y: canvas.height * (0.25 + Math.sin(now * 0.00035) * 0.12),
-        r: canvas.width * 0.42,
-        color: "rgba(34, 211, 238, 0.14)"
+        y: canvas.height * (0.28 + Math.sin(now * 0.00035) * 0.12),
+        r: canvas.width * 0.44,
+        color: "rgba(236, 72, 153, 0.20)"
       },
       {
         x: canvas.width * (0.78 + Math.sin(now * 0.00032) * 0.14),
-        y: canvas.height * (0.72 + Math.cos(now * 0.00038) * 0.12),
-        r: canvas.width * 0.44,
-        color: "rgba(168, 85, 247, 0.13)"
+        y: canvas.height * (0.3 + Math.cos(now * 0.00038) * 0.12),
+        r: canvas.width * 0.42,
+        color: "rgba(56, 189, 248, 0.22)"
       },
       {
-        x: canvas.width * (0.65 + Math.cos(now * 0.0003) * 0.12),
-        y: canvas.height * (0.28 + Math.sin(now * 0.0003) * 0.1),
-        r: canvas.width * 0.36,
-        color: "rgba(250, 204, 21, 0.09)"
+        x: canvas.width * (0.5 + Math.cos(now * 0.0003) * 0.15),
+        y: canvas.height * (0.78 + Math.sin(now * 0.00034) * 0.12),
+        r: canvas.width * 0.45,
+        color: "rgba(250, 204, 21, 0.16)"
+      },
+      {
+        x: canvas.width * (0.74 + Math.cos(now * 0.00032) * 0.1),
+        y: canvas.height * (0.72 + Math.sin(now * 0.00032) * 0.1),
+        r: canvas.width * 0.38,
+        color: "rgba(52, 211, 153, 0.18)"
       }
     ];
 
@@ -458,7 +457,7 @@ GAME_HTML = """
       ctx.fill();
     }
 
-    // Marcações de arena ao centro e nos cantos
+    // Marcações de arena ao centro e borda interna
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
     ctx.save();
@@ -468,14 +467,13 @@ GAME_HTML = """
     ctx.arc(cx, cy, canvas.width * 0.24, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(52, 211, 153, 0.11)";
+    ctx.strokeStyle = "rgba(244, 114, 182, 0.13)";
     ctx.setLineDash([7, 7]);
     ctx.beginPath();
     ctx.arc(cx, cy, canvas.width * 0.38, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Moldura interna de arena
     ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
     ctx.lineWidth = 2;
     ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
@@ -508,13 +506,13 @@ GAME_HTML = """
     ctx.restore();
   }
 
-  function easeInOutSine(t) {
-    return -(Math.cos(Math.PI * t) - 1) / 2;
+  // Interpolação suave pura para deslizar sem trepidação
+  function smoothStep(t) {
+    return t * t * (3 - 2 * t);
   }
 
-  function getRealisticPositions(interpT, now) {
-    const eased = easeInOutSine(interpT);
-    const total = snake.length;
+  function getSmoothPositions(interpT) {
+    const eased = smoothStep(interpT);
 
     return snake.map((seg, i) => {
       const prev = prevSnake[Math.min(i, prevSnake.length - 1)] || seg;
@@ -525,24 +523,9 @@ GAME_HTML = """
       const ix = wrapped ? seg.x : prev.x + dx * eased;
       const iy = wrapped ? seg.y : prev.y + dy * eased;
 
-      let waveX = 0;
-      let waveY = 0;
-      if (i > 0 && !wrapped) {
-        const segDx = wrapped ? dir.x : (seg.x - prev.x || dir.x);
-        const segDy = wrapped ? dir.y : (seg.y - prev.y || dir.y);
-        const len = Math.hypot(segDx, segDy) || 1;
-        const perpX = -segDy / len;
-        const perpY = segDx / len;
-        const waveAmp = Math.min(0.09, (i / Math.max(1, total)) * 0.09);
-        const phase = now * 0.0075 - i * 0.7;
-        const offset = Math.sin(phase) * waveAmp;
-        waveX = perpX * offset;
-        waveY = perpY * offset;
-      }
-
       return {
-        x: (ix + waveX) * CELL_SIZE + CELL_SIZE / 2,
-        y: (iy + waveY) * CELL_SIZE + CELL_SIZE / 2
+        x: ix * CELL_SIZE + CELL_SIZE / 2,
+        y: iy * CELL_SIZE + CELL_SIZE / 2
       };
     });
   }
@@ -550,7 +533,6 @@ GAME_HTML = """
   function realisticRadius(index, total) {
     if (index === 0) return CELL_SIZE * 0.52;
     const t = index / Math.max(1, total - 1);
-    // Pescoço levemente mais fino que a cabeça, dorso encorpado e cauda afilada
     const neckFactor = index === 1 ? 0.88 : 1.0;
     const taper = Math.pow(1 - t * 0.74, 0.85);
     return CELL_SIZE * 0.45 * neckFactor * taper;
@@ -559,14 +541,14 @@ GAME_HTML = """
   function drawSnake(interpT, now) {
     if (snake.length === 0) return;
 
-    const centers = getRealisticPositions(interpT, now);
+    const centers = getSmoothPositions(interpT);
     const total = centers.length;
 
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Sombra projetada no piso da arena para efeito de profundidade
+    // Sombra projetada no piso da arena
     ctx.save();
     ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
     ctx.shadowBlur = 12;
@@ -602,7 +584,7 @@ GAME_HTML = """
       }
     }
 
-    // Corpo com tons naturais de réptil (verde-oliva / esmeralda / verde-musgo)
+    // Corpo com tons naturais de réptil
     for (let i = total - 1; i > 0; i--) {
       const a = centers[i];
       const b = centers[i - 1];
@@ -617,7 +599,7 @@ GAME_HTML = """
       }
     }
 
-    // Escamas dorsais e articulações ao longo do corpo
+    // Escamas dorsais ao longo do corpo
     for (let i = total - 1; i >= 1; i--) {
       const c = centers[i];
       const r = realisticRadius(i, total);
@@ -629,7 +611,6 @@ GAME_HTML = """
       ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
       ctx.fill();
 
-      // Desenho de escama dorsal oval
       if (r > 3.2) {
         ctx.save();
         ctx.translate(c.x, c.y);
@@ -642,7 +623,7 @@ GAME_HTML = """
       }
     }
 
-    // Língua bifurcada realista animada
+    // Língua bifurcada animada
     const head = centers[0];
     const headR = realisticRadius(0, total);
     const tongueCycle = Math.sin(now * 0.013);
@@ -687,14 +668,12 @@ GAME_HTML = """
     ctx.fill();
     ctx.stroke();
 
-    // Pequenas narinas na ponta da cabeça
     ctx.fillStyle = "#052e16";
     ctx.beginPath();
     ctx.arc(headR * 0.72, -headR * 0.22, 1.3, 0, Math.PI * 2);
     ctx.arc(headR * 0.72, headR * 0.22, 1.3, 0, Math.PI * 2);
     ctx.fill();
 
-    // Olhos com íris amarela/dourada, pupila vertical e brilho
     const eyeX = headR * 0.22;
     const eyeY = headR * 0.56;
     const eyeR = Math.max(3.2, headR * 0.25);
@@ -709,13 +688,11 @@ GAME_HTML = """
       ctx.fill();
       ctx.stroke();
 
-      // Pupila vertical de cobra
       ctx.fillStyle = "#090d16";
       ctx.beginPath();
       ctx.ellipse(eyeX + 0.6, ey, eyeR * 0.28, eyeR * 0.72, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Brilho no olho
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(eyeX + eyeR * 0.28, ey - eyeR * 0.28, eyeR * 0.2, 0, Math.PI * 2);
@@ -731,7 +708,7 @@ GAME_HTML = """
     const tx = pointerTarget.x * CELL_SIZE;
     const ty = pointerTarget.y * CELL_SIZE;
     ctx.save();
-    ctx.strokeStyle = "rgba(125, 211, 252, 0.42)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(tx, ty, CELL_SIZE * 0.48, 0, Math.PI * 2);
