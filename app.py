@@ -64,7 +64,7 @@ GAME_HTML = """
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: linear-gradient(135deg, #f8fafc 0%, #e0f2fe 100%);
+    background: linear-gradient(135deg, #fff1f2 0%, #f0f9ff 50%, #fefce8 100%);
     border: 1px solid #cbd5e1;
     border-radius: 14px;
     padding: 10px 18px;
@@ -94,9 +94,9 @@ GAME_HTML = """
     aspect-ratio: 1 / 1;
     border-radius: 16px;
     overflow: hidden;
-    border: 2px solid #1e293b;
-    box-shadow: 0 16px 34px rgba(15, 23, 42, 0.28);
-    background: #040c16;
+    border: 2px solid #334155;
+    box-shadow: 0 16px 34px rgba(15, 23, 42, 0.32);
+    background: #090d1e;
     touch-action: none;
   }
   canvas {
@@ -108,7 +108,7 @@ GAME_HTML = """
   .overlay {
     position: absolute;
     inset: 0;
-    background: rgba(4, 12, 22, 0.86);
+    background: rgba(9, 13, 30, 0.86);
     backdrop-filter: blur(5px);
     display: none;
     flex-direction: column;
@@ -221,13 +221,13 @@ GAME_HTML = """
 
   // Catálogo de frutas para troca a cada ponto
   const FRUITS = [
-    { name: "Maçã", emoji: "🍎", glow: "rgba(248, 113, 113, 0.44)" },
-    { name: "Banana", emoji: "🍌", glow: "rgba(250, 204, 21, 0.44)" },
-    { name: "Morango", emoji: "🍓", glow: "rgba(251, 113, 133, 0.44)" },
-    { name: "Uva", emoji: "🍇", glow: "rgba(192, 132, 252, 0.44)" },
-    { name: "Laranja", emoji: "🍊", glow: "rgba(251, 146, 60, 0.44)" },
-    { name: "Melancia", emoji: "🍉", glow: "rgba(74, 222, 128, 0.44)" },
-    { name: "Abacaxi", emoji: "🍍", glow: "rgba(250, 204, 21, 0.44)" }
+    { name: "Maçã", emoji: "🍎", glow: "rgba(248, 113, 113, 0.45)" },
+    { name: "Banana", emoji: "🍌", glow: "rgba(250, 204, 21, 0.45)" },
+    { name: "Morango", emoji: "🍓", glow: "rgba(251, 113, 133, 0.45)" },
+    { name: "Uva", emoji: "🍇", glow: "rgba(192, 132, 252, 0.45)" },
+    { name: "Laranja", emoji: "🍊", glow: "rgba(251, 146, 60, 0.45)" },
+    { name: "Melancia", emoji: "🍉", glow: "rgba(74, 222, 128, 0.45)" },
+    { name: "Abacaxi", emoji: "🍍", glow: "rgba(250, 204, 21, 0.45)" }
   ];
 
   let snake = [];
@@ -246,14 +246,4 @@ GAME_HTML = """
   }
 
   function pickNextFruitIndex() {
-    if (FRUITS.length === 1) return 0;
-    let idx = Math.floor(Math.random() * FRUITS.length);
-    if (idx === lastFruitIndex) {
-      idx = (idx + 1) % FRUITS.length;
-    }
-    lastFruitIndex = idx;
-    return idx;
-  }
-
-  function spawnFruit() {
-    const occupied = new Set(snake.map(seg => `${seg.x},${seg.y
+    if (FRUITS
